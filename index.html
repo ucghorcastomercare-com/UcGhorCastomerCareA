@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UC Ghor - Super Admin Panel (v3.1 Updated)</title>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+    <style>
+        :root {
+            --primary: #4F46E5;
+            --primary-dark: #4338ca;
+            --secondary: #64748b;
+            --bg-body: #f3f4f6;
+            --sidebar-bg: #1e1e2d;
+            --card-bg: #ffffff;
+            --text-main: #111827;
+            --text-light: #6b7280;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --border: #e5e7eb;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Inter', sans-serif; }
+        
+        body { background-color: var(--bg-body); color: var(--text-main); display: flex; height: 100vh; overflow: hidden; }
+
+        /* Login Screen */
+        #login-screen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: #f3f4f6; z-index: 9999; display: flex;
+            justify-content: center; align-items: center; flex-direction: column;
+        }
+        .login-box {
+            background: white; padding: 40px; border-radius: 16px;
+            box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); width: 400px; text-align: center;
+        }
+        
+        /* Layout */
+        .sidebar {
+            width: 260px; background: var(--sidebar-bg); color: #a2a3b7;
+            display: flex; flex-direction: column; height: 100vh; flex-shrink: 0;
+            transition: 0.3s;
+        }
+        .brand {
+            padding: 20px; font-size: 22px; font-weight: 700; color: white;
+            display: flex; align-items: center; gap: 10px; border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        .nav-links { list-style: none; padding: 20px 0; overflow-y: auto; flex: 1; }
+        .nav-item {
+            padding: 12px 25px; cursor: pointer; display: flex; align-items: center; gap: 12px;
+            font-size: 14px; font-weight: 500; transition: 0.2s;
+        }
+        .nav-item:hover, .nav-item.active { background: rgba(255,255,255,0.05); color: white; border-left: 4px solid var(--primary); }
+        
+        .main-content { flex: 1; display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+        
+        .top-bar {
+            background: var(--card-bg); padding: 15px 30px; display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid var(--border); height: 70px;
+        }
+        
+        .content-body { flex: 1; padding: 30px; overflow-y: auto; }
+
+        /* Components */
+        .card { background: var(--card-bg); padding: 25px; border-radius: 12px; box-shadow: 0 1px 3px rgba(0,0,0,0.05); margin-bottom: 20px; border: 1px solid var(--border); }
+        .dashboard-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; margin-bottom: 20px; }
+        .stat-card { display: flex; align-items: center; gap: 20px; }
+        .stat-icon { width: 60px; height: 60px; border-radius: 12px; display: flex; justify-content: center; align-items: center; font-size: 24px; color: white; }
+        
+        /* Forms & Tables */
+        .form-control {
+            width: 100%; padding: 10px 15px; margin: 8px 0; border: 1px solid #d1d5db;
+            border-radius: 8px; outline: none; font-size: 14px; transition: 0.2s;
+        }
+        .form-control:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1); }
+        
+        .btn { padding: 10px 20px; border-radius: 8px; border: none; cursor: pointer; font-weight: 600; font-size: 14px; transition: 0.2s; display: inline-flex; align-items: center; gap: 8px; justify-content: center; }
+        .btn-primary { background: var(--primary); color: white; } .btn-primary:hover { background: var(--primary-dark); }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-success { background: var(--success); color: white; }
+        .btn-warning { background: var(--warning); color: white; }
+        .btn-sm { padding: 6px 12px; font-size: 12px; margin-right: 5px; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th { text-align: left; padding: 15px; background: #f9fafb; color: var(--text-light); font-weight: 600; border-bottom: 1px solid var(--border); }
+        td { padding: 15px; border-bottom: 1px solid var(--border); color: var(--text-main); }
+        tr:hover { background: #f9fafb; }
+        
+        .badge { padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+        .bg-pending { background: #fff7ed; color: #c2410c; }
+        .bg-approved { background: #ecfdf5; color: #047857; }
+        .bg-rejected { background: #fef2f2; color: #b91c1c; }
+        .bg-complete { background: #eff6ff; color: #1d4ed8; }
+
+        /* Helpers */
+        .hidden { display: none !important; }
+        .view-section { display: none; animation: fadeIn 0.3s ease; }
+        .view-section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        .flex-between { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        
+        /* Modal */
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center;
+        }
+        .modal-content { background: white; padding: 30px; border-radius: 12px; width: 500px; max-width: 90%; max-height: 90vh; overflow-y: auto;}
+    </style>
+</head>
+<body>
+
+    <div id="login-screen">
+        <div class="login-box">
+            <h2 style="margin-bottom: 10px; color: var(--primary);">Admin Panel</h2>
+            <p style="color: var(--text-light); margin-bottom: 30px;">Login to manage UC Ghor</p>
+            <input type="email" id="adminEmail" class="form-control" placeholder="Admin Email">
+            <input type="password" id="adminPass" class="form-control" placeholder="Password">
+            <button class="btn btn-primary" style="width: 100%; margin-top: 15px;" onclick="adminLogin()">SECURE LOGIN</button>
+        </div>
+    </div>
+
+    <div class="sidebar">
+        <div class="brand"><i class="fas fa-shield-alt"></i> UC GHOR <span style="font-size:10px; background:var(--primary); padding:2px 5px; border-radius:4px; margin-left:auto;">v3.1</span></div>
+        <ul class="nav-links">
+            <li class="nav-item active" onclick="router('dashboard')"><i class="fas fa-chart-pie"></i> Dashboard</li>
+            <li class="nav-item" onclick="router('users')"><i class="fas fa-users"></i> Users Management</li>
+            <li class="nav-item" onclick="router('orders')"><i class="fas fa-shopping-bag"></i> Orders & Sales</li>
+            <li class="nav-item" onclick="router('transactions')"><i class="fas fa-wallet"></i> Add Money Request</li>
+            
+            <div style="padding: 10px 25px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-top: 10px;">Products & Games</div>
+            <li class="nav-item" onclick="router('games')"><i class="fas fa-gamepad"></i> Games Management</li>
+            <li class="nav-item" onclick="router('products')"><i class="fas fa-tags"></i> Products Management</li>
+            <li class="nav-item" onclick="router('packages')"><i class="fas fa-box-open"></i> Packages & Prices</li>
+
+            <div style="padding: 10px 25px; font-size: 11px; text-transform: uppercase; letter-spacing: 1px; margin-top: 10px;">Configuration</div>
+            <li class="nav-item" onclick="router('global')"><i class="fas fa-cogs"></i> Global Settings</li>
+            <li class="nav-item" onclick="router('payment')"><i class="fas fa-credit-card"></i> Payment Methods</li>
+            <li class="nav-item" onclick="router('content')"><i class="fas fa-images"></i> Sliders & Offers</li>
+            <li class="nav-item" onclick="router('tutorials')"><i class="fas fa-video"></i> Tutorials</li>
+        </ul>
+        <div style="padding: 20px;">
+            <button class="btn btn-danger" style="width: 100%;" onclick="logout()"><i class="fas fa-sign-out-alt"></i> Logout</button>
+        </div>
+    </div>
+
+    <div class="main-content">
+        <div class="top-bar">
+            <h3 id="page-title" style="font-weight: 700;">Dashboard</h3>
+            <div style="display:flex; align-items:center; gap:15px;">
+                <span id="adminNameDisplay" style="font-weight: 600; font-size: 14px;">Super Admin</span>
+                <div style="width:35px; height:35px; background:var(--primary); color:white; border-radius:50%; display:flex; justify-content:center; align-items:center;"><i class="fas fa-user-shield"></i></div>
+            </div>
+        </div>
+
+        <div class="content-body">
+            
+            <div id="view-dashboard" class="view-section active">
+                <div class="dashboard-grid">
+                    <div class="card stat-card">
+                        <div class="stat-icon" style="background:var(--primary)"><i class="fas fa-users"></i></div>
+                        <div><h2 id="dash-users">0</h2><small style="color:var(--text-light)">Total Users</small></div>
+                    </div>
+                    <div class="card stat-card">
+                        <div class="stat-icon" style="background:var(--warning)"><i class="fas fa-clock"></i></div>
+                        <div><h2 id="dash-pending-orders">0</h2><small style="color:var(--text-light)">Pending Orders</small></div>
+                    </div>
+                    <div class="card stat-card">
+                        <div class="stat-icon" style="background:var(--danger)"><i class="fas fa-wallet"></i></div>
+                        <div><h2 id="dash-pending-trx">0</h2><small style="color:var(--text-light)">Add Money Req</small></div>
+                    </div>
+                    <div class="card stat-card">
+                        <div class="stat-icon" style="background:var(--success)"><i class="fas fa-check-circle"></i></div>
+                        <div><h2 id="dash-complete">0</h2><small style="color:var(--text-light)">Completed Orders</small></div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-users" class="view-section">
+                <div class="card">
+                    <div class="flex-between">
+                        <h3>User List</h3>
+                        <input type="text" class="form-control" style="width: 250px; margin:0;" placeholder="Search phone..." onkeyup="fetchUsers(this.value)">
+                    </div>
+                    <div style="overflow-x:auto;">
+                        <table>
+                            <thead><tr><th>Name</th><th>Phone</th><th>Balance</th><th>Pin</th><th>Action</th></tr></thead>
+                            <tbody id="users-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-orders" class="view-section">
+                <div class="card">
+                    <div class="flex-between">
+                        <h3>Order Management</h3>
+                        <select id="order-filter" class="form-control" style="width: 150px; margin:0;" onchange="fetchOrders()">
+                            <option value="All">All Orders</option>
+                            <option value="Processing">Processing</option>
+                            <option value="Approved">Approved</option>
+                        </select>
+                    </div>
+                    <div style="overflow-x:auto;">
+                        <table>
+                            <thead><tr><th>Order Info</th><th>User</th><th>UID</th><th>Price</th><th>Status</th><th>Action</th></tr></thead>
+                            <tbody id="orders-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-transactions" class="view-section">
+                <div class="card">
+                    <h3>Add Money Requests</h3>
+                    <p style="color:var(--text-light); font-size:13px; margin-bottom:15px;">Approve requests to automatically add balance to user.</p>
+                    <div style="overflow-x:auto;">
+                        <table>
+                            <thead><tr><th>User Info</th><th>Method</th><th>TrxID</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead>
+                            <tbody id="trx-tbody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div id="view-games" class="view-section">
+                <div class="card">
+                    <div class="flex-between">
+                        <h3>Games Management</h3>
+                        <button class="btn btn-primary" onclick="openGameModal()">+ Add Game</button>
+                    </div>
+                    <table>
+                        <thead><tr><th>Name</th><th>Key</th><th>Active</th><th>Sort</th><th>Action</th></tr></thead>
+                        <tbody id="games-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="view-products" class="view-section">
+                <div class="card">
+                    <div class="flex-between">
+                        <h3>Products Management</h3>
+                        <button class="btn btn-primary" onclick="openProductModal()">+ Add Product</button>
+                    </div>
+                    <table>
+                        <thead><tr><th>Title</th><th>Product Key</th><th>Game Key</th><th>Active</th><th>Sort</th><th>Action</th></tr></thead>
+                        <tbody id="products-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="view-packages" class="view-section">
+                <div class="card">
+                    <div class="flex-between">
+                        <h3>Packages</h3>
+                        <button class="btn btn-primary" onclick="openPackageModal()">+ Add Package</button>
+                    </div>
+                    <div style="margin-bottom: 20px;">
+                        <label>Select Product Filter:</label>
+                        <select id="pkg-product-filter" class="form-control" onchange="fetchPackages()">
+                            <option value="">Select a Product</option>
+                        </select>
+                    </div>
+                    <table>
+                        <thead><tr><th>Name</th><th>Price (Tk)</th><th>Sort</th><th>Action</th></tr></thead>
+                        <tbody id="pkg-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="view-global" class="view-section">
+                <div class="card">
+                    <h3>App Configuration</h3>
+                    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:20px; margin-top:20px;">
+                        <div>
+                            <label>WhatsApp Number (e.g., 017000...)</label>
+                            <input type="text" id="conf-wa" class="form-control" placeholder="017xxxxxxx">
+                        </div>
+                        <div>
+                            <label>Telegram Link</label>
+                            <input type="text" id="conf-tg" class="form-control" placeholder="https://t.me/...">
+                        </div>
+                        <div>
+                            <label>Support Call</label>
+                            <input type="text" id="conf-call" class="form-control" placeholder="tel:017...">
+                        </div>
+                         <div>
+                            <label>Min Add Money (Tk)</label>
+                            <input type="number" id="conf-min-add" class="form-control" placeholder="50">
+                        </div>
+                        <div>
+                            <label>Notice Bar Text</label>
+                            <input type="text" id="conf-notice" class="form-control" placeholder="Short notice...">
+                        </div>
+                         <div>
+                            <label>Maintenance Mode (ON/OFF)</label>
+                            <select id="conf-maintenance" class="form-control">
+                                <option value="OFF">OFF (App Live)</option>
+                                <option value="ON">ON (Maintenance)</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div style="margin-top:15px;">
+                        <label>Scrolling Ticker Text</label>
+                        <textarea id="conf-ticker" class="form-control" rows="2"></textarea>
+                    </div>
+                    <button class="btn btn-primary" style="margin-top:15px;" onclick="saveGlobalSettings()">Save Settings</button>
+                </div>
+            </div>
+
+            <div id="view-payment" class="view-section">
+                <div class="card">
+                    <div class="flex-between">
+                        <h3>Payment Methods</h3>
+                        <button class="btn btn-primary" onclick="openPaymentModal()">+ Add Method</button>
+                    </div>
+                    <table>
+                        <thead><tr><th>Name</th><th>Number</th><th>Dial Code</th><th>Sort</th><th>Action</th></tr></thead>
+                        <tbody id="pay-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="view-content" class="view-section">
+                <div class="card">
+                    <div class="flex-between">
+                        <h3>Slider Images</h3>
+                        <button class="btn btn-primary" onclick="openSliderModal()">+ Add Slider</button>
+                    </div>
+                    <table>
+                        <thead><tr><th>Image</th><th>Sort Order</th><th>Action</th></tr></thead>
+                        <tbody id="slider-tbody"></tbody>
+                    </table>
+                </div>
+
+                <div class="card">
+                    <div class="flex-between">
+                        <h3>Hot Products / Weekly Offers</h3>
+                        <button class="btn btn-primary" onclick="openOfferModal()">+ Add Hot Product</button>
+                    </div>
+                    <table>
+                        <thead><tr><th>Title</th><th>Product Key</th><th>Price</th><th>Sort</th><th>Action</th></tr></thead>
+                        <tbody id="offer-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="view-tutorials" class="view-section">
+                <div class="card">
+                    <div class="flex-between">
+                        <h3>Tutorials</h3>
+                        <button class="btn btn-primary" onclick="openTutorialModal()">+ Add Video</button>
+                    </div>
+                    <table>
+                        <thead><tr><th>Title</th><th>URL</th><th>Page</th><th>Sort</th><th>Action</th></tr></thead>
+                        <tbody id="tutorial-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <div id="gameModal" class="modal">
+        <div class="modal-content">
+            <h3 id="gameModalTitle">Add/Edit Game</h3>
+            <label>Name (e.g. Free Fire)</label>
+            <input type="text" id="game-name" class="form-control">
+            <label>Key (Unique, small letters e.g. freefire)</label>
+            <input type="text" id="game-key" class="form-control">
+            <label>Active</label>
+            <select id="game-active" class="form-control"><option value="YES">YES</option><option value="NO">NO</option></select>
+            <label>Sort Order</label>
+            <input type="number" id="game-sort" class="form-control" value="1">
+            <div style="margin-top:20px; text-align:right;">
+                <button class="btn btn-danger" onclick="closeModal('gameModal')">Close</button>
+                <button class="btn btn-primary" onclick="saveGame()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="productModal" class="modal">
+        <div class="modal-content">
+            <h3 id="productModalTitle">Add/Edit Product</h3>
+            <label>Game (Parent)</label>
+            <select id="prod-game-key" class="form-control"></select>
+            <label>Title (Display Name)</label>
+            <input type="text" id="prod-title" class="form-control">
+            <label>Product Key (Unique e.g. ff_uid)</label>
+            <input type="text" id="prod-key" class="form-control">
+            <label>Image URL</label>
+            <input type="text" id="prod-img" class="form-control">
+             <label>Active</label>
+            <select id="prod-active" class="form-control"><option value="YES">YES</option><option value="NO">NO</option></select>
+            <label>Sort Order</label>
+            <input type="number" id="prod-sort" class="form-control" value="1">
+            <div style="margin-top:20px; text-align:right;">
+                <button class="btn btn-danger" onclick="closeModal('productModal')">Close</button>
+                <button class="btn btn-primary" onclick="saveProduct()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="packageModal" class="modal">
+        <div class="modal-content">
+            <h3 id="pkgModalTitle">Add/Edit Package</h3>
+            <label>Select Product</label>
+            <select id="pkg-product-select" class="form-control"></select>
+            <label>Package Name (e.g. 100 Diamond)</label>
+            <input type="text" id="pkg-name" class="form-control">
+            <label>Price (Tk)</label>
+            <input type="number" id="pkg-price" class="form-control">
+            <label>Sort Order</label>
+            <input type="number" id="pkg-sort" class="form-control" value="1">
+            <div style="margin-top:20px; text-align:right;">
+                <button class="btn btn-danger" onclick="closeModal('packageModal')">Close</button>
+                <button class="btn btn-primary" onclick="savePackage()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="offerModal" class="modal">
+        <div class="modal-content">
+            <h3 id="offerModalTitle">Add/Edit Hot Product</h3>
+            <label>Product Key (Target)</label>
+            <select id="offer-product-key" class="form-control"></select>
+            <label>Title (Offer Name)</label>
+            <input type="text" id="offer-title" class="form-control">
+            <label>Price</label>
+            <input type="number" id="offer-price" class="form-control">
+            <label>Image URL</label>
+            <input type="text" id="offer-img" class="form-control">
+            <label>Sort Order</label>
+            <input type="number" id="offer-sort" class="form-control" value="1">
+            <div style="margin-top:20px; text-align:right;">
+                <button class="btn btn-danger" onclick="closeModal('offerModal')">Close</button>
+                <button class="btn btn-primary" onclick="saveOffer()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="paymentModal" class="modal">
+        <div class="modal-content">
+            <h3 id="payModalTitle">Add/Edit Payment Method</h3>
+            <label>Method Name</label>
+            <select id="pay-name" class="form-control">
+                <option value="bKash">bKash</option>
+                <option value="Nagad">Nagad</option>
+                <option value="Rocket">Rocket</option>
+                <option value="Upay">Upay</option>
+            </select>
+            <label>Number</label>
+            <input type="text" id="pay-number" class="form-control" placeholder="017...">
+            <label>Dial Code</label>
+            <input type="text" id="pay-dial" class="form-control" placeholder="*247#">
+            <label>Icon URL</label>
+            <input type="text" id="pay-icon" class="form-control">
+            <label>Color Code</label>
+            <input type="color" id="pay-color" class="form-control" value="#e2136e">
+            <label>Sort Order</label>
+            <input type="number" id="pay-sort" class="form-control" value="1">
+            <div style="margin-top:20px; text-align:right;">
+                <button class="btn btn-danger" onclick="closeModal('paymentModal')">Close</button>
+                <button class="btn btn-primary" onclick="savePayment()">Save</button>
+            </div>
+        </div>
+    </div>
+    
+    <div id="sliderModal" class="modal">
+        <div class="modal-content">
+            <h3 id="sliderModalTitle">Add/Edit Slider</h3>
+            <label>Image URL</label>
+            <input type="text" id="slider-url" class="form-control" placeholder="https://...">
+            <label>Sort Order</label>
+            <input type="number" id="slider-sort" class="form-control" value="1">
+            <div style="margin-top:20px; text-align:right;">
+                <button class="btn btn-danger" onclick="closeModal('sliderModal')">Close</button>
+                <button class="btn btn-primary" onclick="saveSlider()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="tutorialModal" class="modal">
+         <div class="modal-content">
+            <h3 id="tutModalTitle">Add/Edit Tutorial</h3>
+            <label>Title</label>
+            <input type="text" id="tut-title" class="form-control">
+            <label>Video URL</label>
+            <input type="text" id="tut-url" class="form-control">
+            <label>Show on Page</label>
+            <select id="tut-page" class="form-control">
+                <option value="how_to_work">How To Work (List)</option>
+                <option value="add_money_help">Add Money Help</option>
+            </select>
+            <label>Sort Order</label>
+            <input type="number" id="tut-sort" class="form-control" value="1">
+            <div style="margin-top:20px; text-align:right;">
+                <button class="btn btn-danger" onclick="closeModal('tutorialModal')">Close</button>
+                <button class="btn btn-primary" onclick="saveTutorial()">Save</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ================= FIREBASE CONFIG =================
+        const firebaseConfig = {
+  apiKey: "AIzaSyBb77FS5XciyqHEhnUiKPS0qzie_3cI76U",
+  authDomain: "uc-ghor-abebb.firebaseapp.com",
+  projectId: "uc-ghor-abebb",
+  storageBucket: "uc-ghor-abebb.firebasestorage.app",
+  messagingSenderId: "1007340356988",
+  appId: "1:1007340356988:web:26fc387c40bf587a35d0f9",
+  measurementId: "G-3DHXLL94F9"
+};
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const db = firebase.firestore();
+
+        // ================= AUTHENTICATION =================
+        const ADMIN_UID = "Jn8YCHvo8tfkT5NVvUYEgGXAKVQ2"; 
+
+        auth.onAuthStateChanged(user => {
+            if (user && user.uid === ADMIN_UID) {
+                document.getElementById('login-screen').style.display = 'none';
+                initDashboard();
+            } else {
+                document.getElementById('login-screen').style.display = 'flex';
+                if(user) auth.signOut();
+            }
+        });
+
+        function adminLogin() {
+            const email = document.getElementById('adminEmail').value;
+            const pass = document.getElementById('adminPass').value;
+            auth.signInWithEmailAndPassword(email, pass).catch(e => Swal.fire("Error", e.message, "error"));
+        }
+
+        function logout() { auth.signOut(); }
+
+        // ================= ROUTING =================
+        function router(view) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            
+            document.getElementById('view-' + view).classList.add('active');
+            
+            // Highlight sidebar
+            const items = document.querySelectorAll('.nav-item');
+            items.forEach(item => {
+                if(item.getAttribute('onclick').includes(view)) item.classList.add('active');
+            });
+
+            document.getElementById('page-title').innerText = view.toUpperCase();
+
+            // Load Data based on view
+            if(view === 'users') fetchUsers();
+            if(view === 'orders') fetchOrders();
+            if(view === 'transactions') fetchTransactions();
+            if(view === 'global') fetchGlobalSettings();
+            if(view === 'games') fetchGames();
+            if(view === 'products') fetchProducts();
+            if(view === 'packages') populateProductDropdowns();
+            if(view === 'payment') fetchPayments();
+            if(view === 'content') fetchContent();
+            if(view === 'tutorials') fetchTutorials();
+        }
+
+        // ================= DASHBOARD =================
+        function initDashboard() {
+            db.collection('users').get().then(snap => document.getElementById('dash-users').innerText = snap.size);
+            db.collection('orders').where('status','==','Processing').onSnapshot(snap => document.getElementById('dash-pending-orders').innerText = snap.size);
+            db.collection('transactions').where('status','==','Processing').onSnapshot(snap => document.getElementById('dash-pending-trx').innerText = snap.size);
+            db.collection('orders').where('status','==','Complete').get().then(snap => document.getElementById('dash-complete').innerText = snap.size);
+        }
+
+        // ================= GLOBAL VARS FOR EDIT =================
+        let editingGameId = null;
+        let editingProductId = null;
+        let editingPkgId = null;
+        let editingOfferId = null;
+        let editingPayId = null;
+        let editingTutId = null;
+        let editingSliderId = null;
+
+        // ================= USERS =================
+        function fetchUsers(search = '') {
+            const tbody = document.getElementById('users-tbody');
+            tbody.innerHTML = '<tr><td colspan="5">Loading...</td></tr>';
+            let q = db.collection('users').orderBy('regDate', 'desc').limit(20);
+            
+            q.get().then(snap => {
+                tbody.innerHTML = '';
+                snap.forEach(doc => {
+                    const u = doc.data();
+                    if(search && !JSON.stringify(u).toLowerCase().includes(search.toLowerCase())) return;
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>${u.name}</td>
+                            <td>${u.phone}</td>
+                            <td style="font-weight:bold; color:var(--primary)">${u.balance.toFixed(2)} ৳</td>
+                            <td>${u.pin}</td>
+                            <td>
+                                <button class="btn btn-sm btn-primary" onclick="manageBalance('${doc.id}', ${u.balance})">Balance</button>
+                            </td>
+                        </tr>`;
+                });
+            });
+        }
+
+        function manageBalance(uid, current) {
+            Swal.fire({
+                title: 'Manage Balance',
+                text: `Current: ${current} Tk`,
+                input: 'number',
+                inputPlaceholder: 'Enter amount to ADD (use - to deduct)',
+                showCancelButton: true
+            }).then((res) => {
+                if(res.isConfirmed) {
+                    const newBal = current + parseFloat(res.value);
+                    db.collection('users').doc(uid).update({ balance: newBal })
+                    .then(() => { Swal.fire('Updated', 'User balance updated', 'success'); fetchUsers(); });
+                }
+            });
+        }
+
+        // ================= ORDERS =================
+        function fetchOrders() {
+            const filter = document.getElementById('order-filter').value;
+            const tbody = document.getElementById('orders-tbody');
+            tbody.innerHTML = '<tr><td colspan="6">Loading...</td></tr>';
+            
+            let q = db.collection('orders').orderBy('timestamp', 'desc').limit(30);
+            if(filter !== 'All') q = q.where('status', '==', filter);
+
+            q.onSnapshot(snap => {
+                tbody.innerHTML = '';
+                snap.forEach(doc => {
+                    const o = doc.data();
+                    const badge = o.status === 'Processing' ? 'bg-pending' : (o.status === 'Approved' ? 'bg-approved' : 'bg-complete');
+                    tbody.innerHTML += `
+                        <tr>
+                            <td><b>${o.title}</b><br><small>${new Date(o.date).toLocaleDateString()}</small></td>
+                            <td>${o.user_phone}</td>
+                            <td><span style="background:#eee; padding:2px 5px; border-radius:4px;">${o.uid}</span></td>
+                            <td>${o.price} ৳</td>
+                            <td><span class="badge ${badge}">${o.status}</span></td>
+                            <td>
+                                ${o.status === 'Processing' ? `
+                                <button class="btn btn-sm btn-success" onclick="updateOrderStatus('${doc.id}', 'Approved')"><i class="fas fa-check"></i></button>
+                                <button class="btn btn-sm btn-danger" onclick="updateOrderStatus('${doc.id}', 'Rejected')"><i class="fas fa-times"></i></button>
+                                ` : ''}
+                                ${o.status === 'Approved' ? `
+                                <button class="btn btn-sm btn-primary" onclick="updateOrderStatus('${doc.id}', 'Complete')">Mark Done</button>
+                                ` : ''}
+                            </td>
+                        </tr>`;
+                });
+            });
+        }
+
+        function updateOrderStatus(id, status) {
+            db.collection('orders').doc(id).update({ status: status })
+            .then(() => Swal.fire('Updated', `Order marked as ${status}`, 'success'));
+        }
+
+        // ================= TRANSACTIONS =================
+        function fetchTransactions() {
+            const tbody = document.getElementById('trx-tbody');
+            db.collection('transactions').orderBy('timestamp', 'desc').limit(20).onSnapshot(snap => {
+                tbody.innerHTML = '';
+                snap.forEach(doc => {
+                    const t = doc.data();
+                    tbody.innerHTML += `
+                        <tr>
+                            <td>${t.user_phone}</td>
+                            <td>${t.method}<br><small>${t.adminNumber}</small></td>
+                            <td style="font-family:monospace; font-weight:bold;">${t.trx}</td>
+                            <td><b>${t.amount} ৳</b></td>
+                            <td><span class="badge ${t.status === 'Processing' ? 'bg-pending' : (t.status==='Approved'?'bg-approved':'bg-rejected')}">${t.status}</span></td>
+                            <td>
+                                ${t.status === 'Processing' ? `
+                                <button class="btn btn-sm btn-success" onclick="approveMoney('${doc.id}', '${t.user_uid}', ${t.amount})">Approve</button>
+                                <button class="btn btn-sm btn-danger" onclick="rejectMoney('${doc.id}')">Reject</button>
+                                ` : '-'}
+                            </td>
+                        </tr>`;
+                });
+            });
+        }
+
+        function approveMoney(trxId, uid, amount) {
+            const userRef = db.collection('users').doc(uid);
+            const trxRef = db.collection('transactions').doc(trxId);
+
+            db.runTransaction(async (t) => {
+                const doc = await t.get(userRef);
+                const newBal = (doc.data().balance || 0) + parseFloat(amount);
+                t.update(userRef, { balance: newBal });
+                t.update(trxRef, { status: 'Approved' });
+            }).then(() => Swal.fire('Success', 'Money added to user balance', 'success'));
+        }
+
+        function rejectMoney(id) {
+            db.collection('transactions').doc(id).update({ status: 'Rejected' });
+        }
+
+        // ================= GAMES MANAGEMENT =================
+        function fetchGames() {
+            const tbody = document.getElementById('games-tbody');
+            tbody.innerHTML = "Loading...";
+            db.collection('games').orderBy('sort_order', 'asc').get().then(snap => {
+                tbody.innerHTML = "";
+                snap.forEach(doc => {
+                    const g = doc.data();
+                    tbody.innerHTML += `
+                    <tr>
+                        <td>${g.name}</td>
+                        <td>${g.key}</td>
+                        <td>${g.active}</td>
+                        <td>${g.sort_order}</td>
+                        <td>
+                            <button class="btn btn-sm btn-primary" onclick="editGame('${doc.id}')">Edit</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteDoc('games', '${doc.id}', 'games')">Del</button>
+                        </td>
+                    </tr>`;
+                });
+            });
+        }
+        function openGameModal() { 
+            editingGameId = null;
+            document.getElementById('gameModalTitle').innerText = "Add Game";
+            document.getElementById('game-name').value = '';
+            document.getElementById('game-key').value = '';
+            document.getElementById('game-active').value = 'YES';
+            document.getElementById('game-sort').value = '1';
+            document.getElementById('gameModal').style.display = 'flex'; 
+        }
+        function editGame(id) {
+            db.collection('games').doc(id).get().then(doc => {
+                const g = doc.data();
+                editingGameId = id;
+                document.getElementById('gameModalTitle').innerText = "Edit Game";
+                document.getElementById('game-name').value = g.name;
+                document.getElementById('game-key').value = g.key;
+                document.getElementById('game-active').value = g.active;
+                document.getElementById('game-sort').value = g.sort_order;
+                document.getElementById('gameModal').style.display = 'flex';
+            });
+        }
+        function saveGame() {
+            const data = {
+                name: document.getElementById('game-name').value,
+                key: document.getElementById('game-key').value,
+                active: document.getElementById('game-active').value,
+                sort_order: parseInt(document.getElementById('game-sort').value)
+            };
+            
+            if(editingGameId) {
+                 db.collection('games').doc(editingGameId).update(data).then(() => { closeModal('gameModal'); fetchGames(); });
+            } else {
+                 db.collection('games').add(data).then(() => { closeModal('gameModal'); fetchGames(); });
+            }
+        }
+
+        // ================= PRODUCTS MANAGEMENT =================
+        function fetchProducts() {
+            const tbody = document.getElementById('products-tbody');
+            // Fetch Games first to populate dropdown in modal
+            const gameSelect = document.getElementById('prod-game-key');
+            gameSelect.innerHTML = "";
+            db.collection('games').orderBy('sort_order', 'asc').get().then(snap => {
+                snap.forEach(doc => {
+                    const g = doc.data();
+                    gameSelect.innerHTML += `<option value="${g.key}">${g.name}</option>`;
+                });
+            });
+
+            tbody.innerHTML = "Loading...";
+            db.collection('products').orderBy('sort_order', 'asc').get().then(snap => {
+                tbody.innerHTML = "";
+                snap.forEach(doc => {
+                    const p = doc.data();
+                    tbody.innerHTML += `
+                    <tr>
+                        <td>${p.title}</td>
+                        <td>${p.product_key}</td>
+                        <td>${p.game_key}</td>
+                        <td>${p.active}</td>
+                        <td>${p.sort_order}</td>
+                        <td>
+                            <button class="btn btn-sm btn-primary" onclick="editProduct('${doc.id}')">Edit</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteDoc('products', '${doc.id}', 'products')">Del</button>
+                        </td>
+                    </tr>`;
+                });
+            });
+        }
+        function openProductModal() { 
+            editingProductId = null;
+            document.getElementById('productModalTitle').innerText = "Add Product";
+            document.getElementById('prod-title').value = '';
+            document.getElementById('prod-key').value = '';
+            document.getElementById('prod-img').value = '';
+            document.getElementById('prod-active').value = 'YES';
+            document.getElementById('prod-sort').value = '1';
+            document.getElementById('productModal').style.display = 'flex'; 
+        }
+        function editProduct(id) {
+            db.collection('products').doc(id).get().then(doc => {
+                const p = doc.data();
+                editingProductId = id;
+                document.getElementById('productModalTitle').innerText = "Edit Product";
+                document.getElementById('prod-game-key').value = p.game_key;
+                document.getElementById('prod-title').value = p.title;
+                document.getElementById('prod-key').value = p.product_key;
+                document.getElementById('prod-img').value = p.image_url;
+                document.getElementById('prod-active').value = p.active;
+                document.getElementById('prod-sort').value = p.sort_order;
+                document.getElementById('productModal').style.display = 'flex';
+            });
+        }
+        function saveProduct() {
+            const data = {
+                game_key: document.getElementById('prod-game-key').value,
+                title: document.getElementById('prod-title').value,
+                product_key: document.getElementById('prod-key').value,
+                image_url: document.getElementById('prod-img').value,
+                active: document.getElementById('prod-active').value,
+                sort_order: parseInt(document.getElementById('prod-sort').value)
+            };
+            if(editingProductId) {
+                db.collection('products').doc(editingProductId).update(data).then(() => { closeModal('productModal'); fetchProducts(); });
+            } else {
+                db.collection('products').add(data).then(() => { closeModal('productModal'); fetchProducts(); });
+            }
+        }
+
+        // ================= PACKAGES MANAGEMENT =================
+        function populateProductDropdowns() {
+            const filter = document.getElementById('pkg-product-filter');
+            const select = document.getElementById('pkg-product-select');
+            const offerSelect = document.getElementById('offer-product-key'); // For offer modal
+            
+            filter.innerHTML = '<option value="">Select a Product</option>';
+            select.innerHTML = '';
+            offerSelect.innerHTML = '';
+            
+            db.collection('products').orderBy('sort_order', 'asc').get().then(snap => {
+                snap.forEach(doc => {
+                    const p = doc.data();
+                    if(p.active === 'YES') {
+                        const opt = `<option value="${p.product_key}">${p.title} (${p.game_key})</option>`;
+                        filter.innerHTML += opt;
+                        select.innerHTML += opt;
+                        offerSelect.innerHTML += opt;
+                    }
+                });
+            });
+        }
+        
+        function fetchPackages() {
+            const prodKey = document.getElementById('pkg-product-filter').value;
+            const tbody = document.getElementById('pkg-tbody');
+            if(!prodKey) { tbody.innerHTML = "<tr><td colspan='4'>Please select a product</td></tr>"; return; }
+            
+            tbody.innerHTML = "Loading...";
+            db.collection('packages').where('product_key', '==', prodKey).orderBy('sort_order', 'asc').get().then(snap => {
+                tbody.innerHTML = "";
+                snap.forEach(doc => {
+                    const p = doc.data();
+                    tbody.innerHTML += `
+                    <tr>
+                        <td>${p.name}</td>
+                        <td>${p.price}</td>
+                        <td>${p.sort_order}</td>
+                        <td>
+                            <button class="btn btn-sm btn-primary" onclick="editPackage('${doc.id}')">Edit</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteDoc('packages', '${doc.id}', 'packages')">Del</button>
+                        </td>
+                    </tr>`;
+                });
+            });
+        }
+        function openPackageModal() { 
+            editingPkgId = null;
+            document.getElementById('pkgModalTitle').innerText = "Add Package";
+            document.getElementById('pkg-name').value = '';
+            document.getElementById('pkg-price').value = '';
+            document.getElementById('pkg-sort').value = '1';
+            document.getElementById('packageModal').style.display = 'flex'; 
+        }
+        function editPackage(id) {
+            db.collection('packages').doc(id).get().then(doc => {
+                const p = doc.data();
+                editingPkgId = id;
+                document.getElementById('pkgModalTitle').innerText = "Edit Package";
+                document.getElementById('pkg-product-select').value = p.product_key;
+                document.getElementById('pkg-name').value = p.name;
+                document.getElementById('pkg-price').value = p.price;
+                document.getElementById('pkg-sort').value = p.sort_order;
+                document.getElementById('packageModal').style.display = 'flex';
+            });
+        }
+        function savePackage() {
+            const data = {
+                product_key: document.getElementById('pkg-product-select').value,
+                name: document.getElementById('pkg-name').value,
+                price: parseFloat(document.getElementById('pkg-price').value),
+                sort_order: parseInt(document.getElementById('pkg-sort').value)
+            };
+            if(editingPkgId) {
+                db.collection('packages').doc(editingPkgId).update(data).then(() => { closeModal('packageModal'); fetchPackages(); });
+            } else {
+                db.collection('packages').add(data).then(() => { closeModal('packageModal'); fetchPackages(); });
+            }
+        }
+
+
+        // ================= GLOBAL CONFIG =================
+        function fetchGlobalSettings() {
+            db.collection('adminSettings').doc('config').get().then(doc => {
+                if(doc.exists) {
+                    const d = doc.data();
+                    document.getElementById('conf-wa').value = d.whatsapp_number || '';
+                    document.getElementById('conf-tg').value = d.telegram_link || '';
+                    document.getElementById('conf-call').value = d.support_call || '';
+                    document.getElementById('conf-notice').value = d.notice_text || '';
+                    document.getElementById('conf-ticker').value = d.ticker_text || '';
+                    document.getElementById('conf-min-add').value = d.min_add_money || 50;
+                    document.getElementById('conf-maintenance').value = d.maintenance_mode || 'OFF';
+                }
+            });
+        }
+
+        function saveGlobalSettings() {
+            const data = {
+                whatsapp_number: document.getElementById('conf-wa').value,
+                telegram_link: document.getElementById('conf-tg').value,
+                support_call: document.getElementById('conf-call').value,
+                notice_text: document.getElementById('conf-notice').value,
+                ticker_text: document.getElementById('conf-ticker').value,
+                min_add_money: parseFloat(document.getElementById('conf-min-add').value),
+                maintenance_mode: document.getElementById('conf-maintenance').value
+            };
+            db.collection('adminSettings').doc('config').set(data, {merge: true})
+            .then(() => Swal.fire('Saved', 'Configuration updated', 'success'));
+        }
+
+        // ================= PAYMENT METHODS =================
+        function fetchPayments() {
+            const tbody = document.getElementById('pay-tbody');
+            db.collection('payment_methods').orderBy('sort_order', 'asc').get().then(snap => {
+                tbody.innerHTML = '';
+                snap.forEach(doc => {
+                    const p = doc.data();
+                    tbody.innerHTML += `
+                        <tr>
+                            <td><img src="${p.icon}" style="height:20px;"> ${p.name}</td>
+                            <td>${p.number}</td>
+                            <td>${p.dial}</td>
+                            <td>${p.sort_order || 1}</td>
+                            <td>
+                                <button class="btn btn-sm btn-primary" onclick="editPayment('${doc.id}')">Edit</button>
+                                <button class="btn btn-sm btn-danger" onclick="deleteDoc('payment_methods', '${doc.id}', 'payment')">Del</button>
+                            </td>
+                        </tr>`;
+                });
+            });
+        }
+
+        function openPaymentModal() { 
+            editingPayId = null;
+            document.getElementById('payModalTitle').innerText = "Add Payment Method";
+            document.getElementById('pay-number').value = '';
+            document.getElementById('pay-dial').value = '';
+            document.getElementById('pay-icon').value = '';
+            document.getElementById('pay-sort').value = '1';
+            document.getElementById('paymentModal').style.display = 'flex'; 
+        }
+        function editPayment(id) {
+            db.collection('payment_methods').doc(id).get().then(doc => {
+                const p = doc.data();
+                editingPayId = id;
+                document.getElementById('payModalTitle').innerText = "Edit Payment Method";
+                document.getElementById('pay-name').value = p.name;
+                document.getElementById('pay-number').value = p.number;
+                document.getElementById('pay-dial').value = p.dial;
+                document.getElementById('pay-icon').value = p.icon;
+                document.getElementById('pay-color').value = p.color;
+                document.getElementById('pay-sort').value = p.sort_order || 1;
+                document.getElementById('paymentModal').style.display = 'flex';
+            });
+        }
+        function savePayment() {
+            const data = {
+                name: document.getElementById('pay-name').value,
+                number: document.getElementById('pay-number').value,
+                dial: document.getElementById('pay-dial').value,
+                icon: document.getElementById('pay-icon').value,
+                color: document.getElementById('pay-color').value,
+                sort_order: parseInt(document.getElementById('pay-sort').value)
+            };
+            if(editingPayId) {
+                db.collection('payment_methods').doc(editingPayId).update(data).then(() => { closeModal('paymentModal'); fetchPayments(); });
+            } else {
+                db.collection('payment_methods').add(data).then(() => { closeModal('paymentModal'); fetchPayments(); });
+            }
+        }
+
+        // ================= CONTENT (Sliders & Offers) =================
+        function fetchContent() {
+            // Sliders
+            const sTbody = document.getElementById('slider-tbody');
+            sTbody.innerHTML = '';
+            db.collection('sliders').orderBy('sort_order', 'asc').get().then(snap => {
+                snap.forEach(doc => {
+                    const s = doc.data();
+                    sTbody.innerHTML += `
+                    <tr>
+                        <td><img src="${s.url}" style="height:40px; border-radius:4px;"></td>
+                        <td>${s.sort_order || 1}</td>
+                        <td>
+                            <button class="btn btn-sm btn-primary" onclick="editSlider('${doc.id}')">Edit</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteDoc('sliders', '${doc.id}', 'content')">Del</button>
+                        </td>
+                    </tr>`;
+                });
+            });
+
+            // Offers (Hot Products)
+            const tbody = document.getElementById('offer-tbody');
+            // Populate drop down for offers
+            populateProductDropdowns();
+
+            db.collection('hot_products').orderBy('sort_order', 'asc').get().then(snap => {
+                tbody.innerHTML = '';
+                snap.forEach(doc => {
+                    const o = doc.data();
+                    tbody.innerHTML += `
+                    <tr>
+                        <td>${o.title}</td>
+                        <td>${o.product_key}</td>
+                        <td>${o.price}</td>
+                        <td>${o.sort_order || 1}</td>
+                        <td>
+                            <button class="btn btn-sm btn-primary" onclick="editOffer('${doc.id}')">Edit</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteDoc('hot_products', '${doc.id}', 'content')">Del</button>
+                        </td>
+                    </tr>`;
+                });
+            });
+        }
+
+        // Slider Logic
+        function openSliderModal() {
+            editingSliderId = null;
+            document.getElementById('sliderModalTitle').innerText = "Add Slider";
+            document.getElementById('slider-url').value = '';
+            document.getElementById('slider-sort').value = '1';
+            document.getElementById('sliderModal').style.display = 'flex';
+        }
+        function editSlider(id) {
+            db.collection('sliders').doc(id).get().then(doc => {
+                const s = doc.data();
+                editingSliderId = id;
+                document.getElementById('sliderModalTitle').innerText = "Edit Slider";
+                document.getElementById('slider-url').value = s.url;
+                document.getElementById('slider-sort').value = s.sort_order || 1;
+                document.getElementById('sliderModal').style.display = 'flex';
+            });
+        }
+        function saveSlider() {
+            const data = {
+                url: document.getElementById('slider-url').value,
+                sort_order: parseInt(document.getElementById('slider-sort').value)
+            };
+            if(editingSliderId) {
+                db.collection('sliders').doc(editingSliderId).update(data).then(() => { closeModal('sliderModal'); fetchContent(); });
+            } else {
+                db.collection('sliders').add(data).then(() => { closeModal('sliderModal'); fetchContent(); });
+            }
+        }
+
+        // Offer Logic
+        function openOfferModal() { 
+            editingOfferId = null;
+            document.getElementById('offerModalTitle').innerText = "Add Hot Product";
+            document.getElementById('offer-title').value = '';
+            document.getElementById('offer-price').value = '';
+            document.getElementById('offer-img').value = '';
+            document.getElementById('offer-sort').value = '1';
+            document.getElementById('offerModal').style.display = 'flex'; 
+        }
+        function editOffer(id) {
+             db.collection('hot_products').doc(id).get().then(doc => {
+                const o = doc.data();
+                editingOfferId = id;
+                document.getElementById('offerModalTitle').innerText = "Edit Hot Product";
+                document.getElementById('offer-product-key').value = o.product_key;
+                document.getElementById('offer-title').value = o.title;
+                document.getElementById('offer-price').value = o.price;
+                document.getElementById('offer-img').value = o.image_url;
+                document.getElementById('offer-sort').value = o.sort_order || 1;
+                document.getElementById('offerModal').style.display = 'flex';
+            });
+        }
+        function saveOffer() {
+            const data = {
+                product_key: document.getElementById('offer-product-key').value,
+                title: document.getElementById('offer-title').value,
+                price: parseFloat(document.getElementById('offer-price').value),
+                image_url: document.getElementById('offer-img').value,
+                sort_order: parseInt(document.getElementById('offer-sort').value)
+            };
+            if(editingOfferId) {
+                 db.collection('hot_products').doc(editingOfferId).update(data).then(() => { closeModal('offerModal'); fetchContent(); });
+            } else {
+                 db.collection('hot_products').add(data).then(() => { closeModal('offerModal'); fetchContent(); });
+            }
+        }
+        
+        // ================= TUTORIALS =================
+        function fetchTutorials() {
+            const tbody = document.getElementById('tutorial-tbody');
+            db.collection('tutorials').orderBy('sort_order', 'asc').get().then(snap => {
+                tbody.innerHTML = '';
+                snap.forEach(doc => {
+                    const t = doc.data();
+                    tbody.innerHTML += `
+                    <tr>
+                        <td>${t.title}</td>
+                        <td>${t.video_url}</td>
+                        <td>${t.page}</td>
+                        <td>${t.sort_order || 1}</td>
+                        <td>
+                            <button class="btn btn-sm btn-primary" onclick="editTutorial('${doc.id}')">Edit</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteDoc('tutorials', '${doc.id}', 'tutorials')">Del</button>
+                        </td>
+                    </tr>`;
+                });
+            });
+        }
+        function openTutorialModal() { 
+            editingTutId = null;
+            document.getElementById('tutModalTitle').innerText = "Add Video";
+            document.getElementById('tut-title').value = '';
+            document.getElementById('tut-url').value = '';
+            document.getElementById('tut-sort').value = '1';
+            document.getElementById('tutorialModal').style.display = 'flex'; 
+        }
+        function editTutorial(id) {
+             db.collection('tutorials').doc(id).get().then(doc => {
+                const t = doc.data();
+                editingTutId = id;
+                document.getElementById('tutModalTitle').innerText = "Edit Video";
+                document.getElementById('tut-title').value = t.title;
+                document.getElementById('tut-url').value = t.video_url;
+                document.getElementById('tut-page').value = t.page;
+                document.getElementById('tut-sort').value = t.sort_order || 1;
+                document.getElementById('tutorialModal').style.display = 'flex';
+            });
+        }
+        function saveTutorial() {
+             const data = {
+                title: document.getElementById('tut-title').value,
+                video_url: document.getElementById('tut-url').value,
+                page: document.getElementById('tut-page').value,
+                sort_order: parseInt(document.getElementById('tut-sort').value)
+            };
+            if(editingTutId) {
+                db.collection('tutorials').doc(editingTutId).update(data).then(() => { closeModal('tutorialModal'); fetchTutorials(); });
+            } else {
+                db.collection('tutorials').add(data).then(() => { closeModal('tutorialModal'); fetchTutorials(); });
+            }
+        }
+
+        // ================= HELPERS =================
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+        function deleteDoc(col, id, reloadView) {
+            Swal.fire({title:'Are you sure?', showCancelButton:true}).then(r=>{
+                if(r.isConfirmed) db.collection(col).doc(id).delete().then(()=>{ 
+                    Swal.fire('Deleted','','success'); 
+                    if(reloadView) router(reloadView);
+                });
+            });
+        }
+
+    </script>
+</body>
+</html>
